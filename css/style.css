@@ -1,8 +1,16 @@
 * { box-sizing: border-box; }
 
+/* 你的手寫字體 */
 @font-face {
     font-family: 'Afont115598018';
     src: url('../fonts/Afont115598018.ttf') format('truetype');
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'annieFm_expand';
+    src: url('../fonts/annieFm_expand.woff2') format('woff2'),
+         url('../fonts/annieFm_expand.ttf') format('truetype');
     font-display: swap;
 }
 
