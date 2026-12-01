@@ -1,9 +1,8 @@
 * { box-sizing: border-box; }
 
 @font-face {
-    font-family: 'annieFm_expand';
-    src: url('../fonts/annieFm_expand.woff2') format('woff2'),
-         url('../fonts/annieFm_expand.ttf') format('truetype');
+    font-family: 'Afont115598018';
+    src: url('../fonts/Afont115598018.ttf') format('truetype');
     font-display: swap;
 }
 
@@ -30,7 +29,10 @@ body { margin: 0; padding: 24px clamp(12px, 3vw, 40px); }
 }
 .expand {
     color: #222;
-    font-family: 'annieFm_expand', sans-serif;
+    font-family:
+        'Afont115598018',
+        'annieFm_expand',
+        sans-serif;
     font-size: 48pt;
     line-height: 1.3;
 }
@@ -50,7 +52,10 @@ body { margin: 0; padding: 24px clamp(12px, 3vw, 40px); }
     overflow: visible;
 }
 .phrase-fallback {
-    font-family: 'annieFm_expand', sans-serif;
+    font-family:
+        'Afont115598018',
+        'annieFm_expand',
+        sans-serif;
 }
 
 .page-header {
