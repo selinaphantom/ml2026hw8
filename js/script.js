@@ -119,16 +119,16 @@
             categorySelect.add(new Option(`${category}（${count} 組配對）`, category));
         }
         categorySelect.disabled = false;
-        selectionCount.textContent = `每種類隨機 ${config.itemsPerCategory} 個字｜每行 ${config.columns} 個`;
+        selectionCount.textContent = `每個種類最多 56 個字｜每行 7 個字`;
     }
 
     function selectRandomPairs(category) {
         const pairs = pairedByCategory.get(category) || [];
-        const count = Number(config.itemsPerCategory) || 56;
-        if (pairs.length < count) {
-            throw new Error(`「${category}」目前只有 ${pairs.length} 組有效配對，少於需要的 ${count} 組。請補足相同檔名的工整與潦草 SVG。`);
-        }
-        return shuffle(pairs).slice(0, count);
+    
+        // 最多顯示 56 個，不足 56 個就全部顯示
+        const maxCount = 56;
+    
+        return shuffle(pairs).slice(0, maxCount);
     }
 
     async function getSvgText(path) {
