@@ -362,34 +362,26 @@
     }
 
     // 原始句子優先採用 font_dataset 中的潦草 SVG；該字不存在才退回原始網頁字型。
-    async function renderOriginalShowcase(preferredCategory = "") {
-        const phraseLines = document.querySelectorAll(".phrase-line");
-        for (const line of phraseLines) {
-            const phrase = line.dataset.phrase || line.textContent;
-            const fragment = document.createDocumentFragment();
-            for (const character of phrase) {
-                const candidates = roughGlyphsByLabel.get(character) || [];
-                const preferred = candidates.find(item => item.category === preferredCategory);
-                const chosen = preferred || candidates[0];
-                if (chosen) {
-                    try {
-                        const svg = await loadSvg(chosen.path);
-                        normalizeSvgForDisplay(svg);
-                        svg.setAttribute("aria-hidden", "true");
-                        fragment.append(svg);
-                        continue;
-                    } catch (error) {
-                        console.warn(`展示文字「${character}」的潦草 SVG 載入失敗，改用原始字型。`, error);
-                    }
-                }
-                const fallback = document.createElement("span");
-                fallback.className = "phrase-fallback";
-                fallback.textContent = character;
-                fragment.append(fallback);
-            }
-            line.replaceChildren(fragment);
-        }
+async function renderOriginalShowcase() {
+
+    // 等待自訂字體載入完成
+    if (document.fonts) {
+        await document.fonts.load(
+            '48pt "Afont115598018"'
+        );
     }
+
+    const phraseLines = document.querySelectorAll(".phrase-line");
+
+    phraseLines.forEach(line => {
+
+        const phrase = line.dataset.phrase || line.textContent;
+
+        // 保留原始文字，交由 CSS 字體 fallback 處理缺字
+        line.textContent = phrase;
+
+    });
+}
 
     function createCard(pair, sourceSvg, targetSvg) {
         const sourcePaths = [...sourceSvg.querySelectorAll("path")];
