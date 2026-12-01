@@ -151,6 +151,216 @@
         return document.importNode(doc.documentElement, true);
     }
 
+    // 將 SVG 暫時放入畫面外的測量區，讓瀏覽器計算真實筆畫範圍。
+    // 不假設 SVG 一定是 300x300、900x900，也不要求使用者知道元素種類。
+    const SVG_NS = "http://www.w3.org/2000/svg";
+    const NORMALIZED_SIZE = 300;
+    const NORMALIZED_PADDING = 30;
+
+    function readViewBox(svg) {
+        const values = (svg.getAttribute("viewBox") || "").trim().split(/[ ,]+/).map(Number);
+        if (values.length === 4 && values.every(Number.isFinite) && values[2] > 0 && values[3] > 0) {
+            return values;
+        }
+        const width = parseFloat(svg.getAttribute("width")) || 300;
+        const height = parseFloat(svg.getAttribute("height")) || 300;
+        return [0, 0, width, height];
+    }
+
+    function mountForMeasurement(svg) {
+        const [, , vbWidth, vbHeight] = readViewBox(svg);
+        svg.setAttribute("width", String(Math.max(300, vbWidth)));
+        svg.setAttribute("height", String(Math.max(300, vbHeight)));
+        svg.style.position = "fixed";
+        svg.style.left = "-10000px";
+        svg.style.top = "0";
+        svg.style.width = `${Math.max(300, vbWidth)}px`;
+        svg.style.height = `${Math.max(300, vbHeight)}px`;
+        svg.style.visibility = "hidden";
+        svg.style.pointerEvents = "none";
+        document.body.append(svg);
+    }
+
+    function unmountAfterMeasurement(svg) {
+        svg.remove();
+        svg.style.removeProperty("position");
+        svg.style.removeProperty("left");
+        svg.style.removeProperty("top");
+        svg.style.removeProperty("width");
+        svg.style.removeProperty("height");
+        svg.style.removeProperty("visibility");
+        svg.style.removeProperty("pointer-events");
+    }
+
+    function normalizeSvgForDisplay(svg) {
+        mountForMeasurement(svg);
+        try {
+            const box = svg.getBBox();
+            if (box && box.width > 0 && box.height > 0) {
+                const padX = Math.max(box.width * 0.06, 2);
+                const padY = Math.max(box.height * 0.06, 2);
+                svg.setAttribute("viewBox", [
+                    box.x - padX, box.y - padY,
+                    box.width + padX * 2, box.height + padY * 2
+                ].join(" "));
+            }
+            svg.setAttribute("preserveAspectRatio", "xMidYMid meet");
+            svg.removeAttribute("width");
+            svg.removeAttribute("height");
+            svg.classList.add("phrase-glyph");
+            return svg;
+        } finally {
+            unmountAfterMeasurement(svg);
+        }
+    }
+
+    // 將常見 SVG 幾何元素轉成 path，讓 path、line、polyline、polygon、rect、circle、ellipse
+    // 都能進入同一套 MorphSVG 正規化流程。保留原本的 class、style、transform 等屬性。
+    function convertBasicShapeToPath(element) {
+        const tag = element.tagName.toLowerCase();
+        const n = name => parseFloat(element.getAttribute(name)) || 0;
+        let d = "";
+        if (tag === "line") {
+            d = `M ${n("x1")} ${n("y1")} L ${n("x2")} ${n("y2")}`;
+        } else if (tag === "polyline" || tag === "polygon") {
+            const points = (element.getAttribute("points") || "").trim().split(/[ ,]+/).map(Number);
+            if (points.length < 4 || points.length % 2) return null;
+            d = points.reduce((acc, value, index) => acc + (index % 2 === 0 ? `${index === 0 ? "M" : " L"} ${value}` : ` ${value}`), "");
+            if (tag === "polygon") d += " Z";
+        } else if (tag === "rect") {
+            const x=n("x"), y=n("y"), w=n("width"), h=n("height");
+            if (!(w > 0 && h > 0)) return null;
+            let rx=Math.max(0, n("rx")), ry=Math.max(0, n("ry"));
+            if (!rx && ry) rx=ry;
+            if (!ry && rx) ry=rx;
+            rx=Math.min(rx,w/2); ry=Math.min(ry,h/2);
+            d = rx && ry
+                ? `M ${x+rx} ${y} H ${x+w-rx} A ${rx} ${ry} 0 0 1 ${x+w} ${y+ry} V ${y+h-ry} A ${rx} ${ry} 0 0 1 ${x+w-rx} ${y+h} H ${x+rx} A ${rx} ${ry} 0 0 1 ${x} ${y+h-ry} V ${y+ry} A ${rx} ${ry} 0 0 1 ${x+rx} ${y} Z`
+                : `M ${x} ${y} H ${x+w} V ${y+h} H ${x} Z`;
+        } else if (tag === "circle" || tag === "ellipse") {
+            const cx=n("cx"), cy=n("cy");
+            const rx=tag === "circle" ? n("r") : n("rx");
+            const ry=tag === "circle" ? rx : n("ry");
+            if (!(rx > 0 && ry > 0)) return null;
+            d = `M ${cx-rx} ${cy} A ${rx} ${ry} 0 1 0 ${cx+rx} ${cy} A ${rx} ${ry} 0 1 0 ${cx-rx} ${cy} Z`;
+        } else {
+            return null;
+        }
+        const path = document.createElementNS(SVG_NS, "path");
+        for (const attr of [...element.attributes]) {
+            if (!["x", "y", "x1", "y1", "x2", "y2", "cx", "cy", "r", "rx", "ry", "width", "height", "points"].includes(attr.name)) {
+                path.setAttribute(attr.name, attr.value);
+            }
+        }
+        path.setAttribute("d", d);
+        element.replaceWith(path);
+        return path;
+    }
+
+    function getMorphablePaths(svg) {
+        const unsupported = [...svg.querySelectorAll("text, use, image, foreignObject")];
+        if (unsupported.length) {
+            throw new Error("SVG 含有文字、use、image 或 foreignObject 元素；請先將這些元素轉成路徑（Path）再使用變形動畫。");
+        }
+        const shapes = [...svg.querySelectorAll("line, polyline, polygon, rect, circle, ellipse")]
+            .filter(shape => !shape.closest("defs, clipPath, mask, marker, pattern, symbol"));
+        for (const shape of shapes) {
+            if (!convertBasicShapeToPath(shape)) {
+                throw new Error(`無法轉換 SVG 元素：${shape.tagName}`);
+            }
+        }
+        return [...svg.querySelectorAll("path")]
+            .filter(path => !path.closest("defs, clipPath, mask, marker, pattern, symbol"));
+    }
+
+    const STYLE_PROPERTIES = [
+        "fill", "fill-rule", "fill-opacity", "stroke", "stroke-width", "stroke-linecap",
+        "stroke-linejoin", "stroke-miterlimit", "stroke-dasharray", "stroke-dashoffset",
+        "stroke-opacity", "opacity", "clip-rule", "vector-effect", "paint-order"
+    ];
+
+    function normalizeSvgForMorph(svg) {
+        mountForMeasurement(svg);
+        try {
+            const paths = getMorphablePaths(svg);
+            if (!paths.length) throw new Error("SVG 中找不到可變形的圖形路徑。");
+            const rootScreenMatrix = svg.getScreenCTM();
+            if (!rootScreenMatrix) throw new Error("瀏覽器無法計算 SVG 座標，請確認 SVG 有有效的 viewBox。");
+            const rootInverse = rootScreenMatrix.inverse();
+            const pathRecords = paths.map(path => {
+                const length = path.getTotalLength();
+                if (!Number.isFinite(length) || length <= 0) return null;
+                const pathMatrix = rootInverse.multiply(path.getScreenCTM());
+                const sampleCount = Math.max(48, Math.min(420, Math.ceil(length / 2.5)));
+                const points = [];
+                for (let i = 0; i <= sampleCount; i++) {
+                    const point = path.getPointAtLength(length * i / sampleCount);
+                    const mapped = new DOMPoint(point.x, point.y).matrixTransform(pathMatrix);
+                    points.push({ x: mapped.x, y: mapped.y });
+                }
+                const computed = getComputedStyle(path);
+                const styles = {};
+                for (const property of STYLE_PROPERTIES) {
+                    const value = computed.getPropertyValue(property);
+                    if (value) styles[property] = value;
+                }
+                return { path, points, styles, closed: /[zZ]\s*$/.test(path.getAttribute("d") || "") };
+            }).filter(Boolean);
+
+            if (!pathRecords.length) throw new Error("SVG 路徑沒有可計算的筆畫長度。");
+            const allPoints = pathRecords.flatMap(record => record.points);
+            const minX = Math.min(...allPoints.map(point => point.x));
+            const maxX = Math.max(...allPoints.map(point => point.x));
+            const minY = Math.min(...allPoints.map(point => point.y));
+            const maxY = Math.max(...allPoints.map(point => point.y));
+            const boxWidth = Math.max(maxX - minX, 0.001);
+            const boxHeight = Math.max(maxY - minY, 0.001);
+            const scale = (NORMALIZED_SIZE - NORMALIZED_PADDING * 2) / Math.max(boxWidth, boxHeight);
+            const offsetX = (NORMALIZED_SIZE - boxWidth * scale) / 2 - minX * scale;
+            const offsetY = (NORMALIZED_SIZE - boxHeight * scale) / 2 - minY * scale;
+
+            const normalizedSvg = document.createElementNS(SVG_NS, "svg");
+            normalizedSvg.setAttribute("viewBox", `0 0 ${NORMALIZED_SIZE} ${NORMALIZED_SIZE}`);
+            normalizedSvg.setAttribute("preserveAspectRatio", "xMidYMid meet");
+            normalizedSvg.setAttribute("xmlns", SVG_NS);
+            normalizedSvg.classList.add("glyph-svg");
+
+            function scaleStrokeMetric(value) {
+                if (!value || value === "none" || value.includes("%")) return value;
+                return value.replace(/-?\d*\.?\d+(?:e[-+]?\d+)?/ig, number => String(Number(number) * scale));
+            }
+
+            for (const record of pathRecords) {
+                const points = record.points.map(point => ({
+                    x: point.x * scale + offsetX,
+                    y: point.y * scale + offsetY
+                }));
+                // 對不連續的子路徑重新起筆，避免把不同筆畫錯誤連成一條線。
+                const commands = [];
+                let previous = null;
+                const gapThreshold = Math.max(9, Math.hypot(boxWidth, boxHeight) / 45 * scale);
+                for (const point of points) {
+                    const separated = previous && Math.hypot(point.x - previous.x, point.y - previous.y) > gapThreshold;
+                    commands.push(`${!previous || separated ? "M" : "L"} ${point.x.toFixed(3)} ${point.y.toFixed(3)}`);
+                    previous = point;
+                }
+                if (record.closed && points.length > 2) commands.push("Z");
+                const normalizedPath = document.createElementNS(SVG_NS, "path");
+                normalizedPath.setAttribute("d", commands.join(" "));
+                for (const [property, value] of Object.entries(record.styles)) {
+                    const adjusted = ["stroke-width", "stroke-dasharray", "stroke-dashoffset"].includes(property)
+                        ? scaleStrokeMetric(value)
+                        : value;
+                    normalizedPath.setAttribute(property, adjusted);
+                }
+                normalizedSvg.append(normalizedPath);
+            }
+            return normalizedSvg;
+        } finally {
+            unmountAfterMeasurement(svg);
+        }
+    }
+
     // 原始句子優先採用 font_dataset 中的潦草 SVG；該字不存在才退回原始網頁字型。
     async function renderOriginalShowcase(preferredCategory = "") {
         const phraseLines = document.querySelectorAll(".phrase-line");
@@ -164,9 +374,7 @@
                 if (chosen) {
                     try {
                         const svg = await loadSvg(chosen.path);
-                        svg.removeAttribute("width");
-                        svg.removeAttribute("height");
-                        svg.classList.add("phrase-glyph");
+                        normalizeSvgForDisplay(svg);
                         svg.setAttribute("aria-hidden", "true");
                         fragment.append(svg);
                         continue;
@@ -187,7 +395,7 @@
         const sourcePaths = [...sourceSvg.querySelectorAll("path")];
         const targetPaths = [...targetSvg.querySelectorAll("path")];
         if (!sourcePaths.length || sourcePaths.length !== targetPaths.length) {
-            throw new Error(`${pair.category}/${pair.label}.svg 的工整與潦草 SVG path 數量不一致（${sourcePaths.length} / ${targetPaths.length}），無法直接變形。`);
+            throw new Error(`${pair.category}/${pair.label}.svg 正規化後的工整與潦草筆畫數量不一致（${sourcePaths.length} / ${targetPaths.length}），目前無法逐筆畫變形。`);
         }
         const card = document.createElement("figure");
         card.className = "svg-card";
@@ -229,7 +437,9 @@
             for (let i = 0; i < selected.length; i += 8) {
                 const batch = selected.slice(i, i + 8);
                 const results = await Promise.allSettled(batch.map(async pair => {
-                    const [sourceSvg, targetSvg] = await Promise.all([loadSvg(pair.source), loadSvg(pair.target)]);
+                    const [rawSourceSvg, rawTargetSvg] = await Promise.all([loadSvg(pair.source), loadSvg(pair.target)]);
+                    const sourceSvg = normalizeSvgForMorph(rawSourceSvg);
+                    const targetSvg = normalizeSvgForMorph(rawTargetSvg);
                     createCard(pair, sourceSvg, targetSvg);
                 }));
                 failed.push(...results.filter(result => result.status === "rejected"));
