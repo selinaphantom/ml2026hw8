@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="從 GitHub 字體資料集隨機載入 SVG，展示工整字體變形成潦草字體。">
+    <title>InkTrace｜字體變形展示</title>
+    <link rel="stylesheet" href="./css/style.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+    <script src="https://s3-us-west-2.amazonaws.com/s.cdpn.io/16327/MorphSVGPlugin3.min.js"></script>
+    <script src="./config.js"></script>
+</head>
+<body>
+    <header class="page-header">
+        <div>
+            <p class="eyebrow">SVG HANDWRITING MORPHING</p>
+            <h1>字體變形展示</h1>
+            <p class="subtitle">選擇資料集種類，觀看工整字體變形成潦草字體</p>
+        </div>
+        <button id="reloadButton" type="button">重新隨機抽選</button>
+    </header>
+
+    <section class="selection-panel" aria-label="字體種類選擇">
+        <label for="categorySelect">選擇字體種類</label>
+        <select id="categorySelect" disabled>
+            <option value="">正在搜尋資料夾…</option>
+        </select>
+        <span id="selectionCount" class="selection-count">每種類隨機 50 個字</span>
+    </section>
+
+    <section class="status-panel" aria-live="polite">
+        <p id="statusText">準備連線至 GitHub 字體資料集…</p>
+        <p id="statusDetail" class="status-detail"></p>
+    </section>
+
+    <main id="gallery" class="svg-gallery" aria-label="隨機字體展示"></main>
+
+    <footer>每次開啟網頁或重新抽選，都會從所選種類隨機載入字體。</footer>
+    <script src="./js/script.js"></script>
+</body>
+</html>
