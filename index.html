@@ -11,6 +11,18 @@
     <script src="./config.js"></script>
 </head>
 <body>
+    <!-- 保留助教原始專案的文字內容與橫向／直向展示方式。 -->
+    <section class="original-showcase" aria-label="原始文字展示">
+        <div class="expand" id="phraseHorizontal">
+            <p><span class="phrase-line" data-phrase="去南湖會經過">去南湖會經過</span></p>
+            <p><span class="phrase-line" data-phrase="三國一帶">三國一帶</span></p>
+        </div>
+        <div class="expand verti" id="phraseVertical">
+            <p><span class="phrase-line" data-phrase="去南湖會經過">去南湖會經過</span></p>
+            <p><span class="phrase-line" data-phrase="三國一帶">三國一帶</span></p>
+        </div>
+    </section>
+
     <header class="page-header">
         <div>
             <p class="eyebrow">SVG HANDWRITING MORPHING</p>
@@ -25,7 +37,7 @@
         <select id="categorySelect" disabled>
             <option value="">正在搜尋資料夾…</option>
         </select>
-        <span id="selectionCount" class="selection-count">每種類隨機 50 個字</span>
+        <span id="selectionCount" class="selection-count">每種類隨機 56 個字｜每行 7 個</span>
     </section>
 
     <section class="status-panel" aria-live="polite">
@@ -35,7 +47,7 @@
 
     <main id="gallery" class="svg-gallery" aria-label="隨機字體展示"></main>
 
-    <footer>每次開啟網頁或重新抽選，都會從所選種類隨機載入字體。</footer>
+    <footer>每次開啟網頁或重新抽選，都會從所選種類隨機載入 56 個字；上方原始文字優先使用資料集中的潦草 SVG。</footer>
     <script src="./js/script.js"></script>
 </body>
 </html>
