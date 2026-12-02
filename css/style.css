@@ -2,8 +2,8 @@
 
 /* 你的手寫字體 */
 @font-face {
-    font-family: 'Afont115598018';
-    src: url('../fonts/Afont115598018.ttf') format('truetype');
+    font-family: 'Merge';
+    src: url('../fonts/Merge.ttf') format('truetype');
     font-display: swap;
 }
 
@@ -38,7 +38,7 @@ body { margin: 0; padding: 24px clamp(12px, 3vw, 40px); }
 .expand {
     color: #222;
     font-family:
-        'Afont115598018',
+        'Merge',
         'annieFm_expand',
         sans-serif;
     font-size: 48pt;
@@ -61,7 +61,7 @@ body { margin: 0; padding: 24px clamp(12px, 3vw, 40px); }
 }
 .phrase-fallback {
     font-family:
-        'Afont115598018',
+        'Merge',
         'annieFm_expand',
         sans-serif;
 }
