@@ -8,12 +8,22 @@
     const reloadButton = document.getElementById("reloadButton");
     const categorySelect = document.getElementById("categorySelect");
     const selectionCount = document.getElementById("selectionCount");
-
+    
     let currentAnimations = [];
     let pairedByCategory = new Map();
     let roughGlyphsByLabel = new Map();
     let isLoading = false;
+    
+    let currentPage = 1;
+    const PAGE_SIZE = 100;
+    
     const svgTextCache = new Map();
+    
+    // 建立分頁區域，放在字體展示區下方
+    const paginationNav = document.createElement("nav");
+    paginationNav.className = "pagination";
+    paginationNav.setAttribute("aria-label", "字體分頁");
+    gallery.insertAdjacentElement("afterend", paginationNav);
 
     function setStatus(message, detail = "") {
         statusText.textContent = message;
@@ -119,16 +129,7 @@
             categorySelect.add(new Option(`${category}（${count} 組配對）`, category));
         }
         categorySelect.disabled = false;
-        selectionCount.textContent = `每個種類最多 56 個字｜每行 7 個字`;
-    }
-
-    function selectRandomPairs(category) {
-        const pairs = pairedByCategory.get(category) || [];
-    
-        // 最多顯示 56 個，不足 56 個就全部顯示
-        const maxCount = 56;
-    
-        return shuffle(pairs).slice(0, maxCount);
+        selectionCount.textContent = `每頁顯示 100 個字，每行 10 個字`;
     }
 
     async function getSvgText(path) {
@@ -422,50 +423,161 @@ async function renderOriginalShowcase() {
         }));
         currentAnimations.push(...animations);
     }
+    
+    function renderPagination(totalPages) {
+        paginationNav.replaceChildren();
+    
+        function addPageButton(label, page, disabled = false, active = false) {
+            const button = document.createElement("button");
+    
+            button.type = "button";
+            button.className = "page-button";
+            button.textContent = label;
+            button.disabled = disabled;
+    
+            if (active) {
+                button.classList.add("active");
+                button.setAttribute("aria-current", "page");
+            }
+    
+            button.addEventListener("click", () => {
+                loadSelectedCategory(page);
+            });
+    
+            paginationNav.append(button);
+        }
+    
+        // 第一頁
+        addPageButton("<<", 1, currentPage === 1);
+    
+        // 上一頁
+        addPageButton("<", currentPage - 1, currentPage === 1);
+    
+        // 所有頁碼
+        for (let page = 1; page <= totalPages; page++) {
+            addPageButton(
+                String(page),
+                page,
+                false,
+                page === currentPage
+            );
+        }
+    
+        // 下一頁
+        addPageButton(">", currentPage + 1, currentPage === totalPages);
+    
+        // 最後一頁
+        addPageButton(">>", totalPages, currentPage === totalPages);
+    }
 
-    async function loadSelectedCategory() {
+    
+    async function loadSelectedCategory(page = currentPage) {
         if (isLoading) return;
+    
         const category = categorySelect.value;
         if (!category) return;
+    
+        // 取得目前種類的所有配對字體
+        const allPairs = pairedByCategory.get(category) || [];
+    
+        // 根據總字數計算頁數
+        const totalPages = Math.ceil(allPairs.length / PAGE_SIZE);
+    
+        if (totalPages === 0) {
+            setStatus("找不到可顯示的字體。");
+            paginationNav.replaceChildren();
+            return;
+        }
+    
+        // 確保頁數在有效範圍內
+        currentPage = Math.max(1, Math.min(page, totalPages));
+    
+        // 計算目前頁面應顯示的字體
+        const startIndex = (currentPage - 1) * PAGE_SIZE;
+        const selected = allPairs.slice(
+            startIndex,
+            startIndex + PAGE_SIZE
+        );
+    
         isLoading = true;
         reloadButton.disabled = true;
         categorySelect.disabled = true;
+    
+        // 停止上一頁的動畫
         currentAnimations.forEach(animation => animation.kill());
         currentAnimations = [];
+    
+        // 清空上一頁的字體
         gallery.replaceChildren();
-
+    
+        // 載入期間暫時停用分頁按鈕
+        paginationNav.querySelectorAll("button").forEach(button => {
+            button.disabled = true;
+        });
+    
         try {
-            if (typeof MorphSVGPlugin === "undefined") throw new Error("MorphSVGPlugin 載入失敗。請確認網路連線及 index.html 中的外掛網址。");
+            if (typeof MorphSVGPlugin === "undefined") {
+                throw new Error(
+                    "MorphSVGPlugin 載入失敗。請確認網路連線及 index.html 中的外掛網址。"
+                );
+            }
+    
             await renderOriginalShowcase(category);
-            const selected = selectRandomPairs(category);
-            setStatus(`正在載入「${category}」的隨機 ${selected.length} 個字…`);
+    
+            setStatus(
+                `正在載入「${category}」第 ${currentPage} / ${totalPages} 頁，共 ${selected.length} 個字…`
+            );
+    
             const failed = [];
+    
+            // 每批載入 8 個，避免一次載入過多 SVG
             for (let i = 0; i < selected.length; i += 8) {
                 const batch = selected.slice(i, i + 8);
-                const results = await Promise.allSettled(batch.map(async pair => {
-                    const [rawSourceSvg, rawTargetSvg] = await Promise.all([loadSvg(pair.source), loadSvg(pair.target)]);
-                    const sourceSvg = normalizeSvgForMorph(rawSourceSvg,1);
-                    const targetSvg = normalizeSvgForMorph(rawTargetSvg,3);
-                    createCard(pair, sourceSvg, targetSvg);
-                }));
-                failed.push(...results.filter(result => result.status === "rejected"));
+    
+                const results = await Promise.allSettled(
+                    batch.map(async pair => {
+                        const [rawSourceSvg, rawTargetSvg] = await Promise.all([
+                            loadSvg(pair.source),
+                            loadSvg(pair.target)
+                        ]);
+    
+                        // 工整字維持 1 倍，潦草字放大 3 倍
+                        const sourceSvg = normalizeSvgForMorph(rawSourceSvg, 1);
+                        const targetSvg = normalizeSvgForMorph(rawTargetSvg, 3);
+    
+                        createCard(pair, sourceSvg, targetSvg);
+                    })
+                );
+    
+                failed.push(
+                    ...results.filter(result => result.status === "rejected")
+                );
             }
+    
             const successCount = selected.length - failed.length;
+    
             setStatus(
-                `完成：${category} 成功顯示 ${successCount} / ${selected.length} 個字`,
-                failed.length ? `${failed.length} 個字載入失敗，詳細原因請查看瀏覽器 Console。` : "上方原始句子優先使用資料集中的潦草字；下方每個字持續在工整與潦草 SVG 之間變形。"
+                `完成：「${category}」第 ${currentPage} / ${totalPages} 頁，成功顯示 ${successCount} / ${selected.length} 個字`,
+                failed.length
+                    ? `${failed.length} 個字載入失敗，詳細原因請查看瀏覽器 Console。`
+                    : `目前種類共有 ${allPairs.length} 個配對字體，共 ${totalPages} 頁。`
             );
+    
             failed.forEach(result => console.error(result.reason));
+    
         } catch (error) {
             console.error(error);
             setStatus("載入失敗", error.message);
+    
         } finally {
             isLoading = false;
             reloadButton.disabled = false;
             categorySelect.disabled = false;
+    
+            // 更新頁碼與目前頁面狀態
+            renderPagination(totalPages);
         }
     }
-
     async function initialize() {
         reloadButton.disabled = true;
         categorySelect.disabled = true;
@@ -483,8 +595,15 @@ async function renderOriginalShowcase() {
             reloadButton.disabled = false;
         }
     }
-
-    categorySelect.addEventListener("change", loadSelectedCategory);
-    reloadButton.addEventListener("click", loadSelectedCategory);
+    
+    categorySelect.addEventListener("change", () => {
+        currentPage = 1;
+        loadSelectedCategory(1);
+    });
+    
+    reloadButton.addEventListener("click", () => {
+        loadSelectedCategory(currentPage);
+    });
+    
     initialize();
 })();
