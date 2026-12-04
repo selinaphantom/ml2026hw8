@@ -279,7 +279,7 @@
         "stroke-opacity", "opacity", "clip-rule", "vector-effect", "paint-order"
     ];
 
-    function normalizeSvgForMorph(svg) {
+    function normalizeSvgForMorph(svg,enlarge = 1) {
         mountForMeasurement(svg);
         try {
             const paths = getMorphablePaths(svg);
@@ -319,22 +319,19 @@
             const boxWidth = Math.max(maxX - minX, 0.001);
             const boxHeight = Math.max(maxY - minY, 0.001);
             
-            const [viewX, viewY, viewWidth, viewHeight] = readViewBox(svg);
-            
             const availableSize = NORMALIZED_SIZE - NORMALIZED_PADDING * 2;
             
-            const scale = availableSize / Math.max(viewWidth, viewHeight);
+            const scale = availableSize / Math.max(boxWidth, boxHeight);
+            
+            const finalScale = scale * enlarge;
             
             const offsetX =
-                NORMALIZED_PADDING +
-                (availableSize - viewWidth * scale) / 2 -
-                viewX * scale;
+                (NORMALIZED_SIZE - boxWidth * finalScale) / 2 -
+                minX * finalScale;
             
             const offsetY =
-                NORMALIZED_PADDING +
-                (availableSize - viewHeight * scale) / 2 -
-                viewY * scale;
-
+                (NORMALIZED_SIZE - boxHeight * finalScale) / 2 -
+                minY * finalScale;
 
             const normalizedSvg = document.createElementNS(SVG_NS, "svg");
             normalizedSvg.setAttribute("viewBox", `0 0 ${NORMALIZED_SIZE} ${NORMALIZED_SIZE}`);
@@ -344,13 +341,13 @@
 
             function scaleStrokeMetric(value) {
                 if (!value || value === "none" || value.includes("%")) return value;
-                return value.replace(/-?\d*\.?\d+(?:e[-+]?\d+)?/ig, number => String(Number(number) * scale));
+                return value.replace(/-?\d*\.?\d+(?:e[-+]?\d+)?/ig, number => String(Number(number) * finalScale));
             }
 
             for (const record of pathRecords) {
                 const points = record.points.map(point => ({
-                    x: point.x * scale + offsetX,
-                    y: point.y * scale + offsetY
+                    x: point.x * finalScale + offsetX,
+                    y: point.y * finalScale + offsetY
                 }));
                 // 對不連續的子路徑重新起筆，避免把不同筆畫錯誤連成一條線。
                 const commands = [];
@@ -447,8 +444,8 @@ async function renderOriginalShowcase() {
                 const batch = selected.slice(i, i + 8);
                 const results = await Promise.allSettled(batch.map(async pair => {
                     const [rawSourceSvg, rawTargetSvg] = await Promise.all([loadSvg(pair.source), loadSvg(pair.target)]);
-                    const sourceSvg = normalizeSvgForMorph(rawSourceSvg);
-                    const targetSvg = normalizeSvgForMorph(rawTargetSvg);
+                    const sourceSvg = normalizeSvgForMorph(rawSourceSvg,1);
+                    const targetSvg = normalizeSvgForMorph(rawTargetSvg,3);
                     createCard(pair, sourceSvg, targetSvg);
                 }));
                 failed.push(...results.filter(result => result.status === "rejected"));
