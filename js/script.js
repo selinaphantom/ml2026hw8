@@ -382,7 +382,7 @@ async function renderOriginalShowcase() {
     // 等待自訂字體載入完成
     if (document.fonts) {
         await document.fonts.load(
-            '48pt "Afont115598018"'
+            '48pt "Merge"'
         );
     }
 
@@ -543,7 +543,7 @@ async function renderOriginalShowcase() {
     
                         // 工整字維持 1 倍，潦草字放大 3 倍
                         const sourceSvg = normalizeSvgForMorph(rawSourceSvg, 1);
-                        const targetSvg = normalizeSvgForMorph(rawTargetSvg, 3);
+                        const targetSvg = normalizeSvgForMorph(rawTargetSvg, 1.5);
     
                         createCard(pair, sourceSvg, targetSvg);
                     })
@@ -560,7 +560,7 @@ async function renderOriginalShowcase() {
                 `完成：「${category}」第 ${currentPage} / ${totalPages} 頁，成功顯示 ${successCount} / ${selected.length} 個字`,
                 failed.length
                     ? `${failed.length} 個字載入失敗，詳細原因請查看瀏覽器 Console。`
-                    : `目前種類共有 ${allPairs.length} 個配對字體，共 ${totalPages} 頁。`
+                    : `目前種類有 ${allPairs.length} 個配對字體，共 ${totalPages} 頁。`
             );
     
             failed.forEach(result => console.error(result.reason));
