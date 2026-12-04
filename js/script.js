@@ -325,14 +325,21 @@
             const scale = availableSize / Math.max(boxWidth, boxHeight);
             
             const finalScale = scale * enlarge;
+
+            function getMedian(values) {
+                const sorted = [...values].sort((a, b) => a - b);
+                const middle = Math.floor(sorted.length / 2);
             
-            const offsetX =
-                (NORMALIZED_SIZE - boxWidth * finalScale) / 2 -
-                minX * finalScale;
+                return sorted.length % 2 === 0
+                    ? (sorted[middle - 1] + sorted[middle]) / 2
+                    : sorted[middle];
+            }
             
-            const offsetY =
-                (NORMALIZED_SIZE - boxHeight * finalScale) / 2 -
-                minY * finalScale;
+            const centerX = getMedian(allPoints.map(point => point.x));
+            const centerY = getMedian(allPoints.map(point => point.y));
+            
+            const offsetX = NORMALIZED_SIZE / 2 - centerX * finalScale;
+            const offsetY = NORMALIZED_SIZE / 2 - centerY * finalScale;
 
             const normalizedSvg = document.createElementNS(SVG_NS, "svg");
             normalizedSvg.setAttribute("viewBox", `0 0 ${NORMALIZED_SIZE} ${NORMALIZED_SIZE}`);
