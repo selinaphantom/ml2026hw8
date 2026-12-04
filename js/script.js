@@ -308,16 +308,33 @@
             }).filter(Boolean);
 
             if (!pathRecords.length) throw new Error("SVG 路徑沒有可計算的筆畫長度。");
+
             const allPoints = pathRecords.flatMap(record => record.points);
+            
             const minX = Math.min(...allPoints.map(point => point.x));
             const maxX = Math.max(...allPoints.map(point => point.x));
             const minY = Math.min(...allPoints.map(point => point.y));
             const maxY = Math.max(...allPoints.map(point => point.y));
+            
             const boxWidth = Math.max(maxX - minX, 0.001);
             const boxHeight = Math.max(maxY - minY, 0.001);
-            const scale = (NORMALIZED_SIZE - NORMALIZED_PADDING * 2) / Math.max(boxWidth, boxHeight);
-            const offsetX = (NORMALIZED_SIZE - boxWidth * scale) / 2 - minX * scale;
-            const offsetY = (NORMALIZED_SIZE - boxHeight * scale) / 2 - minY * scale;
+            
+            const [viewX, viewY, viewWidth, viewHeight] = readViewBox(svg);
+            
+            const availableSize = NORMALIZED_SIZE - NORMALIZED_PADDING * 2;
+            
+            const scale = availableSize / Math.max(viewWidth, viewHeight);
+            
+            const offsetX =
+                NORMALIZED_PADDING +
+                (availableSize - viewWidth * scale) / 2 -
+                viewX * scale;
+            
+            const offsetY =
+                NORMALIZED_PADDING +
+                (availableSize - viewHeight * scale) / 2 -
+                viewY * scale;
+
 
             const normalizedSvg = document.createElementNS(SVG_NS, "svg");
             normalizedSvg.setAttribute("viewBox", `0 0 ${NORMALIZED_SIZE} ${NORMALIZED_SIZE}`);
