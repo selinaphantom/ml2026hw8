@@ -152,8 +152,6 @@
         return document.importNode(doc.documentElement, true);
     }
 
-    // 將 SVG 暫時放入畫面外的測量區，讓瀏覽器計算真實筆畫範圍。
-    // 不假設 SVG 一定是 300x300、900x900，也不要求使用者知道元素種類。
     const SVG_NS = "http://www.w3.org/2000/svg";
     const NORMALIZED_SIZE = 300;
     const NORMALIZED_PADDING = 30;
@@ -357,7 +355,6 @@
                     x: point.x * finalScale + offsetX,
                     y: point.y * finalScale + offsetY
                 }));
-                // 對不連續的子路徑重新起筆，避免把不同筆畫錯誤連成一條線。
                 const commands = [];
                 let previous = null;
                 const gapThreshold = Math.max(9, Math.hypot(boxWidth, boxHeight) / 45 * scale);
@@ -383,10 +380,9 @@
         }
     }
 
-    // 原始句子優先採用 font_dataset 中的潦草 SVG；該字不存在才退回原始網頁字型。
+
 async function renderOriginalShowcase() {
 
-    // 等待自訂字體載入完成
     if (document.fonts) {
         await document.fonts.load(
             '48pt "Merge"'
@@ -399,7 +395,6 @@ async function renderOriginalShowcase() {
 
         const phrase = line.dataset.phrase || line.textContent;
 
-        // 保留原始文字，交由 CSS 字體 fallback 處理缺字
         line.textContent = phrase;
 
     });
@@ -454,13 +449,10 @@ async function renderOriginalShowcase() {
             paginationNav.append(button);
         }
     
-        // 第一頁
         addPageButton("<<", 1, currentPage === 1);
     
-        // 上一頁
         addPageButton("<", currentPage - 1, currentPage === 1);
     
-        // 所有頁碼
         for (let page = 1; page <= totalPages; page++) {
             addPageButton(
                 String(page),
@@ -470,10 +462,8 @@ async function renderOriginalShowcase() {
             );
         }
     
-        // 下一頁
         addPageButton(">", currentPage + 1, currentPage === totalPages);
     
-        // 最後一頁
         addPageButton(">>", totalPages, currentPage === totalPages);
     }
 
@@ -484,10 +474,8 @@ async function renderOriginalShowcase() {
         const category = categorySelect.value;
         if (!category) return;
     
-        // 取得目前種類的所有配對字體
         const allPairs = pairedByCategory.get(category) || [];
     
-        // 根據總字數計算頁數
         const totalPages = Math.ceil(allPairs.length / PAGE_SIZE);
     
         if (totalPages === 0) {
@@ -496,10 +484,8 @@ async function renderOriginalShowcase() {
             return;
         }
     
-        // 確保頁數在有效範圍內
         currentPage = Math.max(1, Math.min(page, totalPages));
     
-        // 計算目前頁面應顯示的字體
         const startIndex = (currentPage - 1) * PAGE_SIZE;
         const selected = allPairs.slice(
             startIndex,
@@ -509,15 +495,14 @@ async function renderOriginalShowcase() {
         isLoading = true;
         reloadButton.disabled = true;
         categorySelect.disabled = true;
-    
-        // 停止上一頁的動畫
+
         currentAnimations.forEach(animation => animation.kill());
         currentAnimations = [];
     
-        // 清空上一頁的字體
+
         gallery.replaceChildren();
     
-        // 載入期間暫時停用分頁按鈕
+
         paginationNav.querySelectorAll("button").forEach(button => {
             button.disabled = true;
         });
@@ -547,7 +532,6 @@ async function renderOriginalShowcase() {
                             loadSvg(pair.target)
                         ]);
     
-                        // 工整字維持 1 倍，潦草字放大 3 倍
                         const sourceSvg = normalizeSvgForMorph(rawSourceSvg, 1);
                         const targetSvg = normalizeSvgForMorph(rawTargetSvg, 1.5);
     
@@ -580,7 +564,6 @@ async function renderOriginalShowcase() {
             reloadButton.disabled = false;
             categorySelect.disabled = false;
     
-            // 更新頁碼與目前頁面狀態
             renderPagination(totalPages);
         }
     }
