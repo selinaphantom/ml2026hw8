@@ -530,9 +530,8 @@ async function renderOriginalShowcase() {
     
             const failed = [];
     
-            // 每批載入 8 個，避免一次載入過多 SVG
-            for (let i = 0; i < selected.length; i += 8) {
-                const batch = selected.slice(i, i + 8);
+            for (let i = 0; i < selected.length; i += 20) {
+                const batch = selected.slice(i, i + 20);
     
                 const results = await Promise.allSettled(
                     batch.map(async pair => {
