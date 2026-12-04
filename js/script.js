@@ -129,7 +129,7 @@
             categorySelect.add(new Option(`${category}（${count} 組配對）`, category));
         }
         categorySelect.disabled = false;
-        selectionCount.textContent = `每頁顯示 100 個字，每行 10 個字`;
+        selectionCount.textContent = `每頁顯示 100 個字，每行 8 個字`;
     }
 
     async function getSvgText(path) {
