@@ -132,7 +132,7 @@ button:disabled { opacity: .5; cursor: wait; }
 /* 固定每行 7 個欄位，總數 56 個，剛好 8 行 */
 .svg-gallery {
     display: grid;
-    grid-template-columns: repeat(10, minmax(0, 1fr));
+    grid-template-columns: repeat(8, minmax(0, 1fr));
     gap: 12px;
     max-width: 1440px;
     margin: 0 auto;
