@@ -60,24 +60,79 @@
         return `https://raw.githubusercontent.com/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/${encodeURIComponent(config.branch)}/${encodedPath}`;
     }
 
+
     async function getRepositoryFiles() {
         const { owner, repo } = getRepositoryInfo();
-        const apiUrl = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/git/trees/${encodeURIComponent(config.branch)}?recursive=1`;
-        const response = await fetch(apiUrl, {
-            headers: { "Accept": "application/vnd.github+json" },
-            cache: "no-store"
-        });
-        if (!response.ok) {
-            if (response.status === 404) throw new Error("找不到 Repository 或 branch。請確認 font_dataset 與網站位於同一個公開 Repository，且 branch 設定正確。");
-            if (response.status === 403) throw new Error("GitHub API 暫時無法存取，可能已達未登入 API 請求限制，請稍後再試。");
-            throw new Error(`GitHub API 回應錯誤：HTTP ${response.status}`);
+        const branch = config.branch || "main";
+    
+        const apiUrl =
+            `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/git/trees/${encodeURIComponent(branch)}?recursive=1`;
+    
+        console.log("開始搜尋 GitHub Repository：", apiUrl);
+    
+        try {
+            // 最多等待 15 秒，避免畫面一直卡住
+            const response = await fetch(apiUrl, {
+                headers: {
+                    "Accept": "application/vnd.github+json"
+                },
+                cache: "no-store",
+                signal: AbortSignal.timeout(15000)
+            });
+    
+            console.log("GitHub API HTTP 狀態：", response.status);
+    
+            if (!response.ok) {
+                if (response.status === 404) {
+                    throw new Error(
+                        `找不到 Repository 或 branch：${owner}/${repo}/${branch}`
+                    );
+                }
+    
+                if (response.status === 403) {
+                    throw new Error(
+                        "GitHub API 請求受限（403），可能已達未登入 API 使用限制。"
+                    );
+                }
+    
+                throw new Error(`GitHub API 回應錯誤：HTTP ${response.status}`);
+            }
+    
+            const data = await response.json();
+    
+            if (data.truncated) {
+                throw new Error("GitHub 回傳的檔案清單不完整。");
+            }
+    
+            const paths = (data.tree || [])
+                .filter(item =>
+                    item.type === "blob" &&
+                    item.path.toLowerCase().endsWith(".svg")
+                )
+                .map(item => item.path);
+    
+            console.log("GitHub 找到 SVG 數量：", paths.length);
+            console.log("SVG 範例：", paths.slice(0, 10));
+    
+            if (paths.length === 0) {
+                throw new Error(
+                    "Repository 中找不到 SVG，請確認 font_dataset 資料夾位置。"
+                );
+            }
+    
+            return paths;
+    
+        } catch (error) {
+            if (error.name === "TimeoutError" || error.name === "AbortError") {
+                throw new Error(
+                    "連線 GitHub API 超過 15 秒仍未收到回應，請檢查網路或 GitHub API 是否可連線。"
+                );
+            }
+    
+            throw error;
         }
-        const data = await response.json();
-        if (data.truncated) throw new Error("GitHub 回傳的檔案清單遭到截斷，無法完整搜尋資料集。");
-        return (data.tree || [])
-            .filter(item => item.type === "blob" && item.path.toLowerCase().endsWith(".svg"))
-            .map(item => item.path);
     }
+
 
     function buildPairs(paths) {
         const rootParts = config.datasetPath.replace(/^\/+|\/+$/g, "").split("/").filter(Boolean);
