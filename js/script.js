@@ -277,8 +277,88 @@
         }
     }
 
-    // 將常見 SVG 幾何元素轉成 path，讓 path、line、polyline、polygon、rect、circle、ellipse
-    // 都能進入同一套 MorphSVG 正規化流程。保留原本的 class、style、transform 等屬性。
+
+    // 自動偵測並載入 Repository 中的字型
+    async function initFontSelector(paths) {
+        const select = document.getElementById("fontSelect");
+    
+        if (!select) return;
+    
+        const fontFiles = paths.filter(path =>
+            /^fonts\/[^/]+\.(ttf|otf|woff2?|)$/i.test(path)
+        ).filter(path => /\.(ttf|otf|woff2?)$/i.test(path));
+    
+        select.innerHTML = "";
+    
+        if (fontFiles.length === 0) {
+            select.innerHTML = '<option value="">找不到字型</option>';
+            return;
+        }
+    
+        const loadedFonts = [];
+    
+        for (const path of fontFiles) {
+            const fileName = path.split("/").pop();
+            const fontName = fileName.replace(/\.[^.]+$/, "");
+    
+            try {
+                const fontFace = new FontFace(
+                    fontName,
+                    `url("${githubRawUrl(path)}")`
+                );
+    
+                await fontFace.load();
+                document.fonts.add(fontFace);
+    
+                loadedFonts.push(fontName);
+    
+                console.log(`字型載入成功：${fontName}`);
+            } catch (error) {
+                console.error(`字型載入失敗：${fontName}`, error);
+            }
+        }
+    
+        select.innerHTML = "";
+    
+        loadedFonts.forEach(fontName => {
+            const option = document.createElement("option");
+            option.value = fontName;
+            option.textContent = fontName;
+            select.appendChild(option);
+        });
+    
+        if (loadedFonts.length === 0) {
+            select.innerHTML = '<option value="">沒有可用字型</option>';
+            return;
+        }
+    
+        // 預設選擇 Merge；如果不存在，就使用第一個字型
+        const defaultFont = loadedFonts.includes("Merge")
+            ? "Merge"
+            : loadedFonts[0];
+    
+        select.value = defaultFont;
+        applySelectedFont(defaultFont);
+    
+        // 使用者切換字型
+        select.addEventListener("change", () => {
+            applySelectedFont(select.value);
+        });
+    }
+    
+    
+    // 套用選擇的字型
+    function applySelectedFont(fontName) {
+        document.querySelectorAll(
+            ".expand, .poem-middle, .phrase-fallback"
+        ).forEach(element => {
+            element.style.fontFamily =
+                `"${fontName}", sans-serif`;
+        });
+    
+        console.log(`目前使用字型：${fontName}`);
+    }
+
     function convertBasicShapeToPath(element) {
         const tag = element.tagName.toLowerCase();
         const n = name => parseFloat(element.getAttribute(name)) || 0;
@@ -756,6 +836,7 @@
             if (!config) throw new Error("找不到 config.js，請確認它位於 index.html 同一層目錄。");
             setStatus("正在搜尋同一個 GitHub Repository 的 font_dataset…");
             const paths = await getRepositoryFiles();
+            await initFontSelector(paths);
             pairedByCategory = buildPairs(paths);
             populateCategorySelect();
             setStatus(`找到 ${pairedByCategory.size} 種字體種類，正在載入展示內容…`);
