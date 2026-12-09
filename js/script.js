@@ -5,7 +5,6 @@
     const gallery = document.getElementById("gallery");
     const statusText = document.getElementById("statusText");
     const statusDetail = document.getElementById("statusDetail");
-    const reloadButton = document.getElementById("reloadButton");
     const categorySelect = document.getElementById("categorySelect");
     const selectionCount = document.getElementById("selectionCount");
     
@@ -667,7 +666,6 @@
         );
     
         isLoading = true;
-        reloadButton.disabled = true;
         categorySelect.disabled = true;
 
         currentAnimations.forEach(animation => animation.kill());
@@ -735,14 +733,12 @@
     
         } finally {
             isLoading = false;
-            reloadButton.disabled = false;
             categorySelect.disabled = false;
     
             renderPagination(totalPages);
         }
     }
     async function initialize() {
-        reloadButton.disabled = true;
         categorySelect.disabled = true;
         try {
             if (!config) throw new Error("找不到 config.js，請確認它位於 index.html 同一層目錄。");
@@ -755,7 +751,6 @@
         } catch (error) {
             console.error(error);
             setStatus("載入失敗", error.message);
-            reloadButton.disabled = false;
         }
     }
     
@@ -764,9 +759,6 @@
         loadSelectedCategory(1);
     });
     
-    reloadButton.addEventListener("click", () => {
-        loadSelectedCategory(currentPage);
-    });
     
     initialize();
 })();
