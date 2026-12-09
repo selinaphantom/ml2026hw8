@@ -65,6 +65,13 @@ body { margin: 0; padding: 24px clamp(12px, 3vw, 40px); }
         'annieFm_expand',
         sans-serif;
 }
+.phrase-glyph {
+    display: inline-block;
+    width: 1em;
+    height: 1em;
+    vertical-align: -0.15em;
+    overflow: visible;
+}
 
 .page-header {
     max-width: 1440px;
