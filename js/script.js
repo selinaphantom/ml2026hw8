@@ -160,13 +160,19 @@
                 roughGlyphsByLabel.get(label).push({ category, path: roughPath });
             }
 
-            for (const [filename, source] of files.neat) {
-                const target = files.rough.get(filename);
-                if (!target) continue;
+            for (const [filename, neatPath] of files.neat) {
+            
+                const roughPath = files.rough.get(filename);
+                if (!roughPath) continue;
+            
                 const label = filename.replace(/\.svg$/i, "");
-                pairs.push({ label, category, source, target });
-                
-                neatGlyphsByLabel.set(`${category}/${label}`, neatPath);
+            
+                pairs.push({
+                    label: label,
+                    category: category,
+                    source: neatPath,
+                    target: roughPath
+                });
             }
             if (pairs.length) result.set(category, pairs);
         }
