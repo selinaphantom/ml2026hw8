@@ -59,8 +59,11 @@ body { margin: 0; padding: 24px clamp(12px, 3vw, 40px); }
     text-align: center;
 }
 
-.poem-middle p {
-    margin: 0 0 5px;
+.poem-middle {
+    font-family:
+        'Merge',
+        'annieFm_expand',
+        sans-serif;
 }
 .expand {
     color: #222;
