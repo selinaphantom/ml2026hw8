@@ -103,12 +103,20 @@
                 throw new Error("GitHub 回傳的檔案清單不完整。");
             }
     
-            const paths = (data.tree || [])
-                .filter(item =>
-                    item.type === "blob" &&
-                    item.path.toLowerCase().endsWith(".svg")
-                )
+            const allFiles = (data.tree || [])
+                .filter(item => item.type === "blob")
                 .map(item => item.path);
+            
+            const paths = allFiles.filter(path =>
+                path.toLowerCase().endsWith(".svg")
+            );
+            
+            const fontFolder = (config.fontPath || "fonts").replace(/\/+$/, "");
+            
+            const fontPaths = allFiles.filter(path =>
+                path.startsWith(fontFolder + "/") &&
+                /\.(ttf|otf|woff2?)$/i.test(path)
+            );
     
             console.log("GitHub 找到 SVG 數量：", paths.length);
             console.log("SVG 範例：", paths.slice(0, 10));
@@ -119,7 +127,7 @@
                 );
             }
     
-            return paths;
+            return { paths, fontPaths };
     
         } catch (error) {
             if (error.name === "TimeoutError" || error.name === "AbortError") {
@@ -285,8 +293,8 @@
         if (!select) return;
     
         const fontFiles = paths.filter(path =>
-            /^fonts\/[^/]+\.(ttf|otf|woff2?|)$/i.test(path)
-        ).filter(path => /\.(ttf|otf|woff2?)$/i.test(path));
+            /\.(ttf|otf|woff2?)$/i.test(path)
+        );
     
         select.innerHTML = "";
     
@@ -835,9 +843,11 @@
         try {
             if (!config) throw new Error("找不到 config.js，請確認它位於 index.html 同一層目錄。");
             setStatus("正在搜尋同一個 GitHub Repository 的 font_dataset…");
-            const paths = await getRepositoryFiles();
-            await initFontSelector(paths);
-            pairedByCategory = buildPairs(paths);
+        const { paths, fontPaths } = await getRepositoryFiles();
+        
+        await initFontSelector(fontPaths);
+        
+        pairedByCategory = buildPairs(paths);
             populateCategorySelect();
             setStatus(`找到 ${pairedByCategory.size} 種字體種類，正在載入展示內容…`);
             await loadSelectedCategory();
