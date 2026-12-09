@@ -162,10 +162,11 @@
 
             for (const [filename, neatPath] of files.neat) {
             
-                const roughPath = files.rough.get(filename);
-                if (!roughPath) continue;
-            
                 const label = filename.replace(/\.svg$/i, "");
+                neatGlyphsByLabel.set(`${category}/${label}`, neatPath);
+                const roughPath = files.rough.get(filename);
+            
+                if (!roughPath) continue;
             
                 pairs.push({
                     label: label,
@@ -544,19 +545,24 @@
                         neatSvg,
                         true
                     );
-    
+                    
                     svgElement.style.width = "100%";
                     svgElement.style.height = "100%";
                     svgElement.style.overflow = "visible";
-    
+                    
                     wrapper.appendChild(svgElement);
                     line.appendChild(wrapper);
+                    
+                    const animatedSourcePaths = [
+                        ...svgElement.querySelectorAll("path")
+                    ];
     
                     // 建立工整與潦草之間的動畫
-                    const animations = sourcePaths.map(
+                    const animations = animatedSourcePaths.map(
                         (sourcePath, index) => {
+                    
                             const targetPath = targetPaths[index];
-    
+                    
                             return gsap.to(sourcePath, {
                                 morphSVG: targetPath,
                                 duration: 2,
@@ -566,7 +572,7 @@
                             });
                         }
                     );
-    
+                    
                     currentAnimations.push(...animations);
     
                 } catch (error) {
