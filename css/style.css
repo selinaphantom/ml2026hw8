@@ -42,28 +42,23 @@ body { margin: 0; padding: 24px clamp(12px, 3vw, 40px); }
 .poem-middle {
     flex: 1 1 auto;
     min-width: 0;
-    max-width: 650px;
+    max-width: 700px;
     margin: 0 auto;
     padding: 0 8px;
 
-    font-family:
-        "Noto Sans TC",
-        "Microsoft JhengHei",
-        sans-serif;
+    font-family: 'Merge', 'annieFm_expand', sans-serif;
+    font-size: clamp(14px, 1.3vw, 18px);
+    font-weight: 700;
 
-    font-size: clamp(11px, 1.05vw, 15px);
     line-height: 2;
     letter-spacing: 0.5px;
-
-    color: #454545;
+    color: #333;
     text-align: center;
 }
 
-.poem-middle {
-    font-family:
-        'Merge',
-        'annieFm_expand',
-        sans-serif;
+.poem-middle p {
+    margin: 0 0 5px;
+    font-weight: 700;
 }
 .expand {
     color: #222;
