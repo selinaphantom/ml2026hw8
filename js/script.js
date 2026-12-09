@@ -12,6 +12,7 @@
     let currentAnimations = [];
     let pairedByCategory = new Map();
     let roughGlyphsByLabel = new Map();
+    let neatGlyphsByLabel = new Map();
     let isLoading = false;
     
     let currentPage = 1;
@@ -94,6 +95,7 @@
 
         const result = new Map();
         roughGlyphsByLabel = new Map();
+        neatGlyphsByLabel = new Map();
         for (const [category, files] of byCategory) {
             const pairs = [];
 
@@ -104,12 +106,13 @@
                 roughGlyphsByLabel.get(label).push({ category, path: roughPath });
             }
 
-            // 下方 56 個字的 Morph 動畫則必須同時有工整與潦草版本。
             for (const [filename, source] of files.neat) {
                 const target = files.rough.get(filename);
                 if (!target) continue;
                 const label = filename.replace(/\.svg$/i, "");
                 pairs.push({ label, category, source, target });
+                
+                neatGlyphsByLabel.set(`${category}/${label}`, neatPath);
             }
             if (pairs.length) result.set(category, pairs);
         }
@@ -381,25 +384,141 @@
     }
 
 
-async function renderOriginalShowcase() {
-
-    if (document.fonts) {
-        await document.fonts.load(
-            '48pt "Merge"'
-        );
+    async function renderOriginalShowcase(category) {
+        await document.fonts.load('48pt "Merge"');
+    
+        const lines = document.querySelectorAll(".phrase-line");
+    
+        for (const line of lines) {
+            const phrase = line.dataset.phrase;
+    
+            if (!phrase) continue;
+    
+            line.innerHTML = "";
+    
+            for (const char of phrase) {
+                // 空白直接保留
+                if (char === " ") {
+                    line.appendChild(document.createTextNode(" "));
+                    continue;
+                }
+    
+                // 找出工整與潦草 SVG
+                const neatPath = neatGlyphsByLabel.get(
+                    `${category}/${char}`
+                );
+    
+                const roughEntry = roughGlyphsByLabel
+                    .get(char)
+                    ?.find(item => item.category === category);
+    
+                // 找不到字體就顯示原始文字
+                if (!neatPath || !roughEntry) {
+                    line.appendChild(document.createTextNode(char));
+                    continue;
+                }
+    
+                try {
+                    // 讀取兩種 SVG
+                    const [rawNeatSvg, rawRoughSvg] = await Promise.all([
+                        loadSvg(neatPath),
+                        loadSvg(roughEntry.path)
+                    ]);
+    
+                    // 正規化 SVG
+                    const neatSvgText = normalizeSvgForMorph(
+                        rawNeatSvg, 1
+                    );
+    
+                    const roughSvgText = normalizeSvgForMorph(
+                        rawRoughSvg, 1.5
+                    );
+    
+                    // 解析 SVG
+                    const parser = new DOMParser();
+    
+                    const neatDoc = parser.parseFromString(
+                        neatSvgText,
+                        "image/svg+xml"
+                    );
+    
+                    const roughDoc = parser.parseFromString(
+                        roughSvgText,
+                        "image/svg+xml"
+                    );
+    
+                    const neatSvg = neatDoc.documentElement;
+                    const roughSvg = roughDoc.documentElement;
+    
+                    const sourcePaths = [
+                        ...neatSvg.querySelectorAll("path")
+                    ];
+    
+                    const targetPaths = [
+                        ...roughSvg.querySelectorAll("path")
+                    ];
+    
+                    // 路徑數量不同時，退回原始文字
+                    if (
+                        sourcePaths.length === 0 ||
+                        sourcePaths.length !== targetPaths.length
+                    ) {
+                        console.warn(`字體路徑數量不一致：${char}`);
+                        line.appendChild(
+                            document.createTextNode(char)
+                        );
+                        continue;
+                    }
+    
+                    // 建立字體容器
+                    const wrapper = document.createElement("span");
+    
+                    wrapper.style.display = "inline-block";
+                    wrapper.style.width = "1em";
+                    wrapper.style.height = "1em";
+                    wrapper.style.verticalAlign = "-0.15em";
+                    wrapper.style.overflow = "visible";
+    
+                    // 設定 SVG 大小
+                    const svgElement = document.importNode(
+                        neatSvg,
+                        true
+                    );
+    
+                    svgElement.style.width = "100%";
+                    svgElement.style.height = "100%";
+                    svgElement.style.overflow = "visible";
+    
+                    wrapper.appendChild(svgElement);
+                    line.appendChild(wrapper);
+    
+                    // 建立工整與潦草之間的動畫
+                    const animations = sourcePaths.map(
+                        (sourcePath, index) => {
+                            const targetPath = targetPaths[index];
+    
+                            return gsap.to(sourcePath, {
+                                morphSVG: targetPath,
+                                duration: 2,
+                                ease: "expo.inOut",
+                                repeat: -1,
+                                yoyo: true
+                            });
+                        }
+                    );
+    
+                    currentAnimations.push(...animations);
+    
+                } catch (error) {
+                    console.error(`字體動畫失敗：${char}`, error);
+    
+                    line.appendChild(
+                        document.createTextNode(char)
+                    );
+                }
+            }
+        }
     }
-
-    const phraseLines = document.querySelectorAll(".phrase-line");
-
-    phraseLines.forEach(line => {
-
-        const phrase = line.dataset.phrase || line.textContent;
-
-        line.textContent = phrase;
-
-    });
-}
-
     function createCard(pair, sourceSvg, targetSvg) {
         const sourcePaths = [...sourceSvg.querySelectorAll("path")];
         const targetPaths = [...targetSvg.querySelectorAll("path")];
