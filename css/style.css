@@ -267,6 +267,28 @@ footer { max-width: 1440px; margin: 24px auto 0; color: #89919c; font-size: 12px
     cursor: not-allowed;
 }
 
+.font-selector {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    margin: 12px auto 20px;
+}
+
+.font-selector label {
+    font-size: 15px;
+    font-weight: bold;
+}
+
+.font-selector select {
+    padding: 8px 14px;
+    border: 1px solid #ccc;
+    border-radius: 6px;
+    font-size: 15px;
+    background: white;
+    cursor: pointer;
+}
+
 @media (max-width: 600px) {
     .pagination {
         gap: 5px;
