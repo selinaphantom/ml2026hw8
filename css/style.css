@@ -29,11 +29,38 @@ body { margin: 0; padding: 24px clamp(12px, 3vw, 40px); }
     min-height: 190px;
     margin: 0 auto 28px;
     padding: 12px 8px 22px;
+
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     justify-content: space-between;
-    gap: 28px;
+    gap: 20px;
+
     border-bottom: 1px solid #e4e7eb;
+}
+
+/* 中間長恨歌 */
+.poem-middle {
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: 650px;
+    margin: 0 auto;
+    padding: 0 8px;
+
+    font-family:
+        "Noto Sans TC",
+        "Microsoft JhengHei",
+        sans-serif;
+
+    font-size: clamp(11px, 1.05vw, 15px);
+    line-height: 2;
+    letter-spacing: 0.5px;
+
+    color: #454545;
+    text-align: center;
+}
+
+.poem-middle p {
+    margin: 0 0 5px;
 }
 .expand {
     color: #222;
@@ -183,6 +210,19 @@ footer { max-width: 1440px; margin: 24px auto 0; color: #89919c; font-size: 12px
     .svg-card { min-height: 90px; padding: 5px 2px; gap: 4px; border-radius: 7px; }
     .svg-card figcaption { font-size: clamp(11px, 3vw, 15px); }
     .glyph-svg { height: clamp(44px, 12vw, 68px); }
+        .original-showcase {
+        flex-direction: column;
+        align-items: center;
+        gap: 18px;
+    }
+
+    .poem-middle {
+        width: 100%;
+        max-width: 500px;
+        padding: 0 8px;
+        font-size: 12px;
+        line-height: 1.8;
+    }
 }
 
 
