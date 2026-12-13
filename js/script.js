@@ -7,7 +7,14 @@
     const statusDetail = document.getElementById("statusDetail");
     const categorySelect = document.getElementById("categorySelect");
     const selectionCount = document.getElementById("selectionCount");
-    
+
+    if (!gallery || !statusText || !statusDetail || !categorySelect || !selectionCount) {
+        console.error("字體展示初始化失敗：缺少必要的 HTML 元素。", {
+            gallery, statusText, statusDetail, categorySelect, selectionCount
+        });
+        return;
+    }
+
     let currentAnimations = [];
     let pairedByCategory = new Map();
     let roughGlyphsByLabel = new Map();
@@ -16,10 +23,10 @@
     
     let currentPage = 1;
     const PAGE_SIZE = 100;
+    const GRID_COLUMNS = 10;
     
     const svgTextCache = new Map();
     
-    // 建立分頁區域，放在字體展示區下方
     const paginationNav = document.createElement("nav");
     paginationNav.className = "pagination";
     paginationNav.setAttribute("aria-label", "字體分頁");
@@ -44,19 +51,11 @@
         return { owner, repo };
     }
 
-    function shuffle(items) {
-        const result = [...items];
-        for (let i = result.length - 1; i > 0; i--) {
-            const j = Math.floor(Math.random() * (i + 1));
-            [result[i], result[j]] = [result[j], result[i]];
-        }
-        return result;
-    }
-
     function githubRawUrl(path) {
         const { owner, repo } = getRepositoryInfo();
         const encodedPath = path.split("/").map(encodeURIComponent).join("/");
-        return `https://raw.githubusercontent.com/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/${encodeURIComponent(config.branch)}/${encodedPath}`;
+        const branch = config.branch || "main";
+        return `https://raw.githubusercontent.com/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/${encodeURIComponent(branch)}/${encodedPath}`;
     }
 
 
@@ -70,7 +69,6 @@
         console.log("開始搜尋 GitHub Repository：", apiUrl);
     
         try {
-            // 最多等待 15 秒，避免畫面一直卡住
             const response = await fetch(apiUrl, {
                 headers: {
                     "Accept": "application/vnd.github+json"
@@ -142,6 +140,9 @@
 
 
     function buildPairs(paths) {
+        if (!config.datasetPath || !config.neatFolder || !config.roughFolder) {
+            throw new Error("config.js 缺少 datasetPath、neatFolder 或 roughFolder 設定。");
+        }
         const rootParts = config.datasetPath.replace(/^\/+|\/+$/g, "").split("/").filter(Boolean);
         const byCategory = new Map();
         for (const path of paths) {
@@ -161,7 +162,6 @@
         for (const [category, files] of byCategory) {
             const pairs = [];
 
-            // 展示原始句子只需要潦草 SVG，因此即使沒有對應工整字，也先收錄潦草字。
             for (const [filename, roughPath] of files.rough) {
                 const label = filename.replace(/\.svg$/i, "");
                 if (!roughGlyphsByLabel.has(label)) roughGlyphsByLabel.set(label, []);
@@ -201,7 +201,7 @@
             categorySelect.add(new Option(`${category}（${count} 組配對）`, category));
         }
         categorySelect.disabled = false;
-        selectionCount.textContent = `每頁顯示 100 個字，每行 8 個字`;
+        selectionCount.textContent = `每頁顯示 ${PAGE_SIZE} 個字，桌面每行 ${GRID_COLUMNS} 個字（小螢幕自動調整）`;
     }
 
     async function getSvgText(path) {
@@ -240,13 +240,22 @@
 
     function mountForMeasurement(svg) {
         const [, , vbWidth, vbHeight] = readViewBox(svg);
-        svg.setAttribute("width", String(Math.max(300, vbWidth)));
-        svg.setAttribute("height", String(Math.max(300, vbHeight)));
+        const temporarySize = Math.max(300, vbWidth, vbHeight);
+
+        // 保存原始屬性與 inline style，測量完畢後完整還原。
+        svg.__measurementState = {
+            width: svg.getAttribute("width"),
+            height: svg.getAttribute("height"),
+            style: svg.getAttribute("style")
+        };
+
+        svg.setAttribute("width", String(temporarySize));
+        svg.setAttribute("height", String(temporarySize));
         svg.style.position = "fixed";
         svg.style.left = "-10000px";
         svg.style.top = "0";
-        svg.style.width = `${Math.max(300, vbWidth)}px`;
-        svg.style.height = `${Math.max(300, vbHeight)}px`;
+        svg.style.width = `${temporarySize}px`;
+        svg.style.height = `${temporarySize}px`;
         svg.style.visibility = "hidden";
         svg.style.pointerEvents = "none";
         document.body.append(svg);
@@ -254,13 +263,20 @@
 
     function unmountAfterMeasurement(svg) {
         svg.remove();
-        svg.style.removeProperty("position");
-        svg.style.removeProperty("left");
-        svg.style.removeProperty("top");
-        svg.style.removeProperty("width");
-        svg.style.removeProperty("height");
-        svg.style.removeProperty("visibility");
-        svg.style.removeProperty("pointer-events");
+        const state = svg.__measurementState;
+
+        if (state) {
+            if (state.width === null) svg.removeAttribute("width");
+            else svg.setAttribute("width", state.width);
+
+            if (state.height === null) svg.removeAttribute("height");
+            else svg.setAttribute("height", state.height);
+
+            if (state.style === null) svg.removeAttribute("style");
+            else svg.setAttribute("style", state.style);
+
+            delete svg.__measurementState;
+        }
     }
 
     function normalizeSvgForDisplay(svg) {
@@ -286,7 +302,6 @@
     }
 
 
-    // 自動偵測並載入 Repository 中的字型
     async function initFontSelector(paths) {
         const select = document.getElementById("fontSelect");
     
@@ -340,7 +355,6 @@
             return;
         }
     
-        // 預設選擇 Merge；如果不存在，就使用第一個字型
         const defaultFont = loadedFonts.includes("Merge")
             ? "Merge"
             : loadedFonts[0];
@@ -348,14 +362,12 @@
         select.value = defaultFont;
         applySelectedFont(defaultFont);
     
-        // 使用者切換字型
         select.addEventListener("change", () => {
             applySelectedFont(select.value);
         });
     }
     
     
-    // 套用選擇的字型
     function applySelectedFont(fontName) {
         document.querySelectorAll(
             ".expand, .poem-middle, .phrase-fallback"
@@ -534,145 +546,100 @@
 
 
     async function renderOriginalShowcase(category) {
-        await document.fonts.load('48pt "Merge"');
-    
+        // 等待瀏覽器字型系統就緒；展示字形本身使用 SVG，不綁定特定的 Merge 字型。
+        await document.fonts.ready;
+
         const lines = document.querySelectorAll(".phrase-line");
-    
+
         for (const line of lines) {
-            const phrase = line.dataset.phrase;
-    
-            if (!phrase) continue;
-    
-            line.innerHTML = "";
-    
+            const phrase = line.dataset.phrase || line.textContent || "";
+            line.replaceChildren();
+
             for (const char of phrase) {
-                // 空白直接保留
-                if (char === " ") {
-                    line.appendChild(document.createTextNode(" "));
+                if (/\s/.test(char)) {
+                    line.appendChild(document.createTextNode(char));
                     continue;
                 }
-    
-                // 找出工整與潦草 SVG
-                const neatPath = neatGlyphsByLabel.get(
-                    `${category}/${char}`
+
+                const candidates = roughGlyphsByLabel.get(char) || [];
+                const roughEntry = candidates.find(item =>
+                    item.category === category &&
+                    neatGlyphsByLabel.has(`${item.category}/${char}`)
+                ) || candidates.find(item =>
+                    neatGlyphsByLabel.has(`${item.category}/${char}`)
                 );
-    
-                const roughEntry = roughGlyphsByLabel
-                    .get(char)
-                    ?.find(item => item.category === category);
-    
-                // 找不到字體就顯示原始文字
+
+                const matchedCategory = roughEntry?.category;
+                const neatPath = matchedCategory
+                    ? neatGlyphsByLabel.get(`${matchedCategory}/${char}`)
+                    : null;
+
                 if (!neatPath || !roughEntry) {
                     line.appendChild(document.createTextNode(char));
                     continue;
                 }
-    
+
                 try {
-                    // 讀取兩種 SVG
                     const [rawNeatSvg, rawRoughSvg] = await Promise.all([
                         loadSvg(neatPath),
                         loadSvg(roughEntry.path)
                     ]);
-    
-                    // 正規化 SVG
-                    const neatSvgText = normalizeSvgForMorph(
-                        rawNeatSvg, 1
-                    );
-    
-                    const roughSvgText = normalizeSvgForMorph(
-                        rawRoughSvg, 1.5
-                    );
-    
-                    // 解析 SVG
-                    const parser = new DOMParser();
-    
-                    const neatDoc = parser.parseFromString(
-                        neatSvgText,
-                        "image/svg+xml"
-                    );
-    
-                    const roughDoc = parser.parseFromString(
-                        roughSvgText,
-                        "image/svg+xml"
-                    );
-    
-                    const neatSvg = neatDoc.documentElement;
-                    const roughSvg = roughDoc.documentElement;
-    
-                    const sourcePaths = [
-                        ...neatSvg.querySelectorAll("path")
-                    ];
-    
-                    const targetPaths = [
-                        ...roughSvg.querySelectorAll("path")
-                    ];
-    
-                    // 路徑數量不同時，退回原始文字
+
+                    const neatSvg = normalizeSvgForMorph(rawNeatSvg, 1);
+                    const roughSvg = normalizeSvgForMorph(rawRoughSvg, 1.5);
+
+                    const sourcePaths = [...neatSvg.querySelectorAll("path")];
+                    const targetPaths = [...roughSvg.querySelectorAll("path")];
+
                     if (
                         sourcePaths.length === 0 ||
                         sourcePaths.length !== targetPaths.length
                     ) {
-                        console.warn(`字體路徑數量不一致：${char}`);
-                        line.appendChild(
-                            document.createTextNode(char)
+                        console.warn(
+                            `展示字「${char}」路徑數量不一致：${sourcePaths.length} / ${targetPaths.length}`
                         );
+                        line.appendChild(document.createTextNode(char));
                         continue;
                     }
-    
-                    // 建立字體容器
+
                     const wrapper = document.createElement("span");
-    
+                    wrapper.className = "phrase-glyph-wrapper";
                     wrapper.style.display = "inline-block";
                     wrapper.style.width = "1em";
                     wrapper.style.height = "1em";
                     wrapper.style.verticalAlign = "-0.15em";
                     wrapper.style.overflow = "visible";
-    
-                    // 設定 SVG 大小
-                    const svgElement = document.importNode(
-                        neatSvg,
-                        true
-                    );
-                    
+
+                    const svgElement = document.importNode(neatSvg, true);
+                    svgElement.setAttribute("role", "img");
+                    svgElement.setAttribute("aria-label", `${char}字體變形動畫`);
                     svgElement.style.width = "100%";
                     svgElement.style.height = "100%";
                     svgElement.style.overflow = "visible";
-                    
+
                     wrapper.appendChild(svgElement);
                     line.appendChild(wrapper);
-                    
-                    const animatedSourcePaths = [
-                        ...svgElement.querySelectorAll("path")
-                    ];
-    
-                    // 建立工整與潦草之間的動畫
-                    const animations = animatedSourcePaths.map(
-                        (sourcePath, index) => {
-                    
-                            const targetPath = targetPaths[index];
-                    
-                            return gsap.to(sourcePath, {
-                                morphSVG: targetPath,
-                                duration: 2,
-                                ease: "expo.inOut",
-                                repeat: -1,
-                                yoyo: true
-                            });
-                        }
+
+                    const animatedSourcePaths = [...svgElement.querySelectorAll("path")];
+                    const animations = animatedSourcePaths.map((sourcePath, index) =>
+                        gsap.to(sourcePath, {
+                            morphSVG: targetPaths[index],
+                            duration: 2,
+                            ease: "expo.inOut",
+                            repeat: -1,
+                            yoyo: true
+                        })
                     );
-                    
+
                     currentAnimations.push(...animations);
-    
                 } catch (error) {
                     console.error(`字體動畫失敗：${char}`, error);
-    
-                    line.appendChild(
-                        document.createTextNode(char)
-                    );
+                    line.appendChild(document.createTextNode(char));
                 }
             }
         }
     }
+
     function createCard(pair, sourceSvg, targetSvg) {
         const sourcePaths = [...sourceSvg.querySelectorAll("path")];
         const targetPaths = [...targetSvg.querySelectorAll("path")];
