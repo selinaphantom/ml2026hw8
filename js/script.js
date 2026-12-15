@@ -447,13 +447,13 @@
         try {
             const paths = getMorphablePaths(svg);
             // 測試
-            console.log("SVG 檢查：", {
-                viewBox: svg.getAttribute("viewBox"),
-                pathCount: paths.length,
-                pathD: paths[0]?.getAttribute("d")?.length,
-                fill: paths[0] ? getComputedStyle(paths[0]).fill : null,
-                bbox: paths[0]?.getBBox()
-            });
+            // console.log("SVG 檢查：", {
+            //     viewBox: svg.getAttribute("viewBox"),
+            //     pathCount: paths.length,
+            //     pathD: paths[0]?.getAttribute("d")?.length,
+            //     fill: paths[0] ? getComputedStyle(paths[0]).fill : null,
+            //     bbox: paths[0]?.getBBox()
+            // });
             // 測試
             if (!paths.length) throw new Error("SVG 中找不到可變形的圖形路徑。");
             const rootScreenMatrix = svg.getScreenCTM();
