@@ -446,6 +446,15 @@
         mountForMeasurement(svg);
         try {
             const paths = getMorphablePaths(svg);
+            // 測試
+            console.log("SVG 檢查：", {
+                viewBox: svg.getAttribute("viewBox"),
+                pathCount: paths.length,
+                pathD: paths[0]?.getAttribute("d")?.length,
+                fill: paths[0] ? getComputedStyle(paths[0]).fill : null,
+                bbox: paths[0]?.getBBox()
+            });
+            // 測試
             if (!paths.length) throw new Error("SVG 中找不到可變形的圖形路徑。");
             const rootScreenMatrix = svg.getScreenCTM();
             if (!rootScreenMatrix) throw new Error("瀏覽器無法計算 SVG 座標，請確認 SVG 有有效的 viewBox。");
